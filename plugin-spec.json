@@ -1,4 +1,5 @@
 {
+  "author": "KIGTTS",
   "id": "engine.streaming-asr",
   "name": "流式语音识别",
   "version": "1.0.0",
