@@ -21,5 +21,31 @@
     "asr-incremental": "在你说话时持续识别录音，实时更新字幕。",
     "network": "从你填写的下载地址获取流式识别包。",
     "resources": "导入和管理流式识别模型及词表。"
+  },
+  "permissionPurposeLocalizations": {
+    "en": {
+      "asr-batch": "Transcribe recordings on your device with a built-in or imported model.",
+      "asr-incremental": "Recognize speech continuously as you speak and update captions in real time.",
+      "network": "Download streaming recognition packs from the URL you enter.",
+      "resources": "Import and manage streaming recognition models and vocabulary lists."
+    },
+    "ja": {
+      "asr-batch": "内蔵モデルまたは自分でインポートしたモデルで、録音を端末上で文字に変換します。",
+      "asr-incremental": "話している間、音声を継続して認識し、字幕をリアルタイムで更新します。",
+      "network": "入力したダウンロード先からストリーミング認識パックを取得します。",
+      "resources": "ストリーミング認識のモデルと語彙リストをインポート、管理します。"
+    },
+    "ko": {
+      "asr-batch": "내장 모델이나 직접 가져온 모델로 녹음을 기기에서 텍스트로 변환합니다.",
+      "asr-incremental": "말하는 동안 음성을 계속 인식해 자막을 실시간으로 업데이트합니다.",
+      "network": "입력한 다운로드 주소에서 스트리밍 인식 팩을 받습니다.",
+      "resources": "스트리밍 인식 모델과 어휘 목록을 가져오고 관리합니다."
+    },
+    "zh-TW": {
+      "asr-batch": "使用內建或自行匯入的模型，在裝置上將錄音轉成文字。",
+      "asr-incremental": "在你說話時持續辨識錄音，即時更新字幕。",
+      "network": "從你填寫的下載網址取得串流辨識套件。",
+      "resources": "匯入和管理串流辨識模型與詞彙表。"
+    }
   }
 }
