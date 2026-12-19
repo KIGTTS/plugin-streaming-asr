@@ -20,27 +20,24 @@ class MultilingualTest {
         override val assets = File(root, "assets")
         override suspend fun download(url: String, relativePath: String, sha256: String?): File = error("Unexpected download")
     }
-    private fun store() = RecognitionPackStore(env.storage, BundledRecognitionModel.readFrom(env.assets),
-        BundledRecognitionModel.multilingual(env.assets))
+    private fun store() = RecognitionSettings(env.storage, env.assets)
 
     @Before fun setup() {
         File("src/main/assets/i18n").copyRecursively(File(env.assets, "i18n"))
-        File("src/main/assets/models/zh14m").copyRecursively(File(env.assets, "models/zh14m"))
-        val model = File(env.assets, "models/sensevoice").apply { mkdirs() }
-        listOf("model.int8.onnx", "tokens.txt").forEach { File(model, it).writeText("fixture") }
+        createModelFixture(env.assets)
     }
     @After fun cleanup() { root.deleteRecursively() }
 
-    @Test fun pickerIsLocalizedPersistsAndDoesNotConfuseTheListFilterWithRecognition() = runBlocking<Unit> {
+    @Test fun pickerIsLocalizedAndPersistsAcrossInstances() = runBlocking<Unit> {
         val plugin = StreamingAsrPlugin()
         val context = PluginContext("", "", locale = "en")
         plugin.attach(env)
         val picker = "recognition-language"
-        for (page in listOf("packs","settings")) {
-            val input = plugin.page(page, context)!!.blocks.filterIsInstance<PageBlock.Group>()
+        run {
+            val input = plugin.page("settings", context)!!.blocks.filterIsInstance<PageBlock.Group>()
                 .flatMap { it.children }.filterIsInstance<PageBlock.Input>().single { it.actionId == picker }
             assertEquals("Recognition language", input.title)
-            assertEquals("Mandarin", input.value)
+            assertEquals("Auto-detect", input.value)
             assertEquals(PluginOutcome.OpenPage(picker), plugin.execute(input.actionId, context))
         }
         val worker = store()
@@ -49,25 +46,16 @@ class MultilingualTest {
         assertEquals(names, rows.map { it.title })
         for (row in rows) {
             assertEquals(PluginOutcome.RefreshUi, plugin.execute(row.selection!!.action, context))
-            val selected = worker.selected()!!
-            if (row.id == "zh") assertEquals(BundledRecognitionModel.ID, selected.id)
-            else {
-                assertEquals(BundledRecognitionModel.MULTILINGUAL, selected.id)
-                assertEquals(row.id, selected.senseVoiceLanguage)
-            }
+            val selected = worker.current()
+            assertEquals(row.id, selected.language)
+            assertEquals(File(env.assets, "models/sensevoice/model.int8.onnx"), selected.model)
         }
-        plugin.execute("filter/en", context)
         assertTrue(plugin.execute("select-language/unknown", context) is PluginOutcome.Message)
         plugin.close()
         plugin.attach(env)
         for ((locale, name) in mapOf("zh-CN" to "韩语", "zh-TW" to "韓語", "en" to "Korean", "ja" to "韓国語", "ko" to "한국어")) {
             assertEquals(name, plugin.page(picker, context.copy(locale = locale))!!.management!!.items.single { it.selected }.title)
         }
-        val imported = worker.import(fixture(root, "en", "Custom English"))
-        assertEquals("ko", worker.selected()!!.senseVoiceLanguage)
-        plugin.execute("use/${imported.id}", context)
-        assertEquals(imported.id, worker.selected()!!.id)
-        assertFalse(plugin.page(picker, context)!!.management!!.items.any { it.selected })
         plugin.close()
     }
 
@@ -85,12 +73,12 @@ class MultilingualTest {
         val worker = store()
         val ui = store()
         val loaded = mutableListOf<Pair<String,Probe>>()
-        val engine = IncrementalAsrEngine(worker) { pack, _, streaming ->
+        val engine = IncrementalAsrEngine(worker) { model, streaming ->
             val probe = Probe()
-            loaded += pack.senseVoiceLanguage to probe
+            loaded += model.language to probe
             SenseVoiceSession(probe, streaming)
         }
-        ui.chooseLanguage("en")
+        ui.chooseLanguage("zh")
         engine.control(AsrControl(AsrControlOp.PREPARE))
         val signal = PcmAudio(ByteArray(32000) { 12 })
         val pause = PcmAudio(ByteArray(32000))
@@ -101,7 +89,7 @@ class MultilingualTest {
         ui.chooseLanguage("ja")
         val tail = engine.recognizeStream(flowOf(signal), RecognitionConfig()).toList()
         assertTrue(loaded.first().second.closed)
-        assertEquals(listOf("en","ja"), loaded.map { it.first })
+        assertEquals(listOf("zh","ja"), loaded.map { it.first })
         assertTrue(tail.last() is RecognitionEvent.Final)
         engine.recognize(signal, RecognitionConfig())
         assertEquals(1, loaded.last().second.sizes.size)

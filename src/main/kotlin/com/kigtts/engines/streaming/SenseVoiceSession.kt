@@ -2,23 +2,34 @@ package com.kigtts.engines.streaming
 
 import com.k2fsa.sherpa.onnx.*
 
+internal interface OnlineSession : AutoCloseable {
+    fun accept(samples: FloatArray)
+    fun ready(): Boolean
+    fun decode()
+    fun text(): String
+    fun endpoint(): Boolean
+    fun reset()
+    fun reopen(): Boolean = false
+    fun finishInput()
+}
+
 internal interface UtteranceDecoder : AutoCloseable {
     fun recognize(samples: FloatArray): String
 }
 
-internal class SenseVoiceDecoder(pack: RecognitionPack, threads: Int) : UtteranceDecoder {
+internal class SenseVoiceDecoder(model: BundledRecognitionModel) : UtteranceDecoder {
     private val recognizer = OfflineRecognizer(null, OfflineRecognizerConfig(
-        featConfig = FeatureConfig(sampleRate = pack.sampleRate, featureDim = 80, dither = 0f),
+        featConfig = FeatureConfig(sampleRate = BundledRecognitionModel.SAMPLE_RATE, featureDim = 80, dither = 0f),
         modelConfig = OfflineModelConfig(
-            senseVoice = OfflineSenseVoiceModelConfig(model = pack.file("model").path,
-                language = pack.senseVoiceLanguage, useInverseTextNormalization = true),
-            tokens = pack.file("tokens").path, numThreads = threads, provider = "cpu", modelType = "sense_voice"),
+            senseVoice = OfflineSenseVoiceModelConfig(model = model.model.path,
+                language = model.language, useInverseTextNormalization = true),
+            tokens = model.tokens.path, numThreads = model.threads, provider = "cpu", modelType = "sense_voice"),
         decodingMethod = "greedy_search"))
 
     override fun recognize(samples: FloatArray): String {
         val stream = recognizer.createStream()
         try {
-            stream.acceptWaveform(samples, 16_000)
+            stream.acceptWaveform(samples, BundledRecognitionModel.SAMPLE_RATE)
             recognizer.decode(stream)
             return recognizer.getResult(stream).text.trim()
         } finally { stream.release() }
@@ -85,7 +96,7 @@ internal class SenseVoiceSession(
     override fun close() = decoder.close()
 
     private companion object {
-        const val RATE = 16_000
+        const val RATE = BundledRecognitionModel.SAMPLE_RATE
         const val PRE_ROLL = RATE / 5
         const val PREVIEW = RATE * 8 / 10
         const val PAUSE = RATE * 6 / 10

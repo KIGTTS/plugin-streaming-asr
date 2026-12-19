@@ -15,7 +15,6 @@ dependencies {
     compileOnly(project(":plugin-android-api"))
     compileOnly(files("libs/sherpa-onnx-1.12.38-noort.aar"))
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3")
-    implementation("org.apache.commons:commons-compress:1.28.0")
     testImplementation(project(":plugin-android-api"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16")
