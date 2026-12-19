@@ -5,7 +5,7 @@
   "packs.import": "인식 팩 가져오기",
   "packs.from_file": "파일에서 추가",
   "packs.get": "인식 팩 다운로드",
-  "packs.choose_language": "언어 선택",
+  "packs.choose_language": "다른 모델 추가",
   "packs.settings": "인식 설정",
   "packs.inference": "추론 설정",
   "packs.options": "스레드 및 인식 옵션",
@@ -69,5 +69,14 @@
   "engine.no_pack": "먼저 스트리밍 인식 팩을 선택하세요",
   "engine.initialization": "스트리밍 인식 모델을 불러올 수 없습니다",
   "engine.library": "스트리밍 인식 런타임을 불러올 수 없습니다",
-  "engine.format": "{rate} Hz 모노 PCM16 오디오가 필요합니다"
+  "engine.format": "{rate} Hz 모노 PCM16 오디오가 필요합니다",
+  "language.title": "인식 언어",
+  "language.auto": "자동 감지",
+  "language.zh": "표준 중국어",
+  "language.yue": "광둥어",
+  "language.en": "영어",
+  "language.ja": "일본어",
+  "language.ko": "한국어",
+  "packs.multilingual": "다국어(내장)",
+  "action.stop_first": "음성 인식을 중지한 후 설정을 변경하세요"
 }

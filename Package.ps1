@@ -1,6 +1,7 @@
 #Requires -Version 7.0
 param([Parameter(Mandatory)][string]$SigningKey,[string]$AndroidSdk=$env:ANDROID_HOME,[switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
+& (Join-Path $PSScriptRoot 'Prepare-MultilingualModel.ps1')
 $model = Join-Path $PSScriptRoot 'src/main/assets/models/zh14m'
 $checksums = Get-Content -LiteralPath (Join-Path $model 'SHA256SUMS')
 if ($checksums.Count -ne 4 -or -not (Test-Path -LiteralPath (Join-Path $model 'asr-pack.json'))) {

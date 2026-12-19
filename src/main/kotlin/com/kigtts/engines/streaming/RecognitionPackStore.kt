@@ -11,22 +11,44 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-internal class RecognitionPackStore(val storage: PluginStorage, private val bundled: RecognitionPack? = null) {
+internal class RecognitionPackStore(val storage: PluginStorage, private val bundled: RecognitionPack? = null,
+    private val multilingual: RecognitionPack? = null) {
     val session = Mutex()
     private val settingsFile = storage.file("config/recognition-packs.json").also { storage.configuration }
-    private var settings = runCatching { JSONObject(settingsFile.readText()) }.getOrDefault(JSONObject())
-    val threads get() = settings.optInt("threads", 2).coerceIn(1, 4)
+    private fun readSettings() = runCatching { JSONObject(settingsFile.readText()) }.getOrDefault(JSONObject())
+    private var settings = readSettings()
+    val threads get() = readSettings().optInt("threads", 2).coerceIn(1, 4)
     var filter: String
         get() = settings.optString("filter", "all")
-        set(value) { settings.put("filter", value); save() }
+        set(value) { change { settings.put("filter", value); save() } }
     private fun imports(): List<RecognitionPack> = storage.models.listFiles().orEmpty().filter { it.isDirectory && it.name.matches(Regex("[a-f0-9-]{36}")) }
         .mapNotNull { runCatching { RecognitionPack.read(it) }.getOrNull() }
         .sortedWith(compareByDescending<RecognitionPack> { it.pinned }.thenBy { it.order }.thenBy { it.id })
-    fun list(): List<RecognitionPack> = imports() + listOfNotNull(bundled)
-    fun isBundled(id: String): Boolean = bundled?.id == id
+    fun list(): List<RecognitionPack> = imports() + listOfNotNull(bundled, multilingual)
+    fun isBundled(id: String): Boolean = bundled?.id == id || multilingual?.id == id
     val hasBundledModel: Boolean get() = bundled != null
-    fun selected(): RecognitionPack? = list().let { packs -> packs.firstOrNull { it.id == settings.optString("selected") } ?: packs.firstOrNull() }
-    fun choose(id: String) = change { require(list().any { it.id == id }); settings.put("selected", id); save() }
+    val hasLanguagePicker get() = multilingual != null
+    // The settings page and the recording worker can be separate plugin instances.
+    fun selected(): RecognitionPack? {
+        val current = readSettings()
+        val packs = list()
+        val pack = packs.firstOrNull { it.id == current.optString("selected") } ?: packs.firstOrNull()
+        if (pack == null || pack.id != multilingual?.id) return pack
+        val language = current.optString("language").takeIf { it in BundledRecognitionModel.languages } ?: "auto"
+        return pack.copy(senseVoiceLanguage = language)
+    }
+    fun chooseLanguage(code: String) = change {
+        require(code in BundledRecognitionModel.languages)
+        val pack = if (code == "zh" && bundled != null) bundled else requireNotNull(multilingual)
+        settings.put("selected", pack.id).put("language", code).put("filter", "all")
+        save()
+    }
+    fun choose(id: String) = change {
+        require(list().any { it.id == id })
+        if (id == multilingual?.id && settings.optString("language") == "zh") settings.put("language", "auto")
+        settings.put("selected", id)
+        save()
+    }
     fun setThreads(value: Int) = change { require(value in 1..4); settings.put("threads", value); save() }
     fun edit(id: String, transform: (RecognitionPack) -> RecognitionPack) = change {
         val pack = imported(id); val changed = transform(pack)
@@ -92,10 +114,12 @@ internal class RecognitionPackStore(val storage: PluginStorage, private val bund
     }
     private fun save() = atomicText(settingsFile, settings.toString())
     private inline fun <T> change(block: () -> T): T {
-        check(session.tryLock()) { "请先停止当前识别，再修改识别包或设置" }
-        return try { block() } finally { session.unlock() }
+        if (!session.tryLock()) throw RecognitionInProgress()
+        return try { settings = readSettings(); block() } finally { session.unlock() }
     }
 }
+
+internal class RecognitionInProgress : IllegalStateException("Recognition in progress")
 
 internal fun atomicText(file: File, text: String) {
     val temporary = File(file.parentFile, ".${file.name}.tmp"); temporary.writeText(text, Charsets.UTF_8)

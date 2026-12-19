@@ -4,12 +4,13 @@ import org.json.JSONObject
 import org.json.JSONArray
 import java.io.File
 
-internal enum class OnlineArchitecture { TRANSDUCER, PARAFORMER, ZIPFORMER_CTC, NEMO_CTC }
+internal enum class OnlineArchitecture { TRANSDUCER, PARAFORMER, ZIPFORMER_CTC, NEMO_CTC, SENSEVOICE }
 
-/** An explicit online model declaration. Language names describe the model, not a forced decoder locale. */
+/** Imported language tags are metadata. Only the signed SenseVoice pack accepts a decoder language. */
 internal data class RecognitionPack(val id: String, val directory: File, val name: String, val languages: List<String>,
     val architecture: OnlineArchitecture, val files: Map<String, String>, val modelType: String = "",
-    val sampleRate: Int = 16_000, val remark: String = "", val pinned: Boolean = false, val order: Long = 0) {
+    val sampleRate: Int = 16_000, val remark: String = "", val pinned: Boolean = false, val order: Long = 0,
+    val senseVoiceLanguage: String = "auto") {
     fun file(role: String): File = safePackFile(directory, requireNotNull(files[role]))
     fun json() = JSONObject().put("format", 1).put("name", name).put("languages", JSONArray(languages))
         .put("architecture", architecture.name).put("files", JSONObject(files)).put("modelType", modelType)
@@ -21,6 +22,7 @@ internal data class RecognitionPack(val id: String, val directory: File, val nam
             val json = JSONObject(meta.readText())
             require(json.getInt("format") == 1) { "不支持的识别包格式" }
             val architecture = OnlineArchitecture.valueOf(json.getString("architecture"))
+            require(architecture != OnlineArchitecture.SENSEVOICE) { "SenseVoice is bundled only" }
             val roles = when (architecture) {
                 OnlineArchitecture.TRANSDUCER -> listOf("encoder", "decoder", "joiner", "tokens")
                 OnlineArchitecture.PARAFORMER -> listOf("encoder", "decoder", "tokens")

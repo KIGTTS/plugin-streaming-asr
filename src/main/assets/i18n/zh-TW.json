@@ -5,7 +5,7 @@
   "packs.import": "匯入辨識套件",
   "packs.from_file": "從檔案新增",
   "packs.get": "獲取辨識套件",
-  "packs.choose_language": "選擇需要的語言",
+  "packs.choose_language": "新增其他模型",
   "packs.settings": "辨識設定",
   "packs.inference": "推理設定",
   "packs.options": "執行緒與辨識選項",
@@ -69,5 +69,14 @@
   "engine.no_pack": "請先選用一個串流辨識套件",
   "engine.initialization": "無法載入串流辨識模型",
   "engine.library": "無法載入串流辨識執行庫",
-  "engine.format": "需要 {rate} Hz 單聲道 PCM16"
+  "engine.format": "需要 {rate} Hz 單聲道 PCM16",
+  "language.title": "辨識語言",
+  "language.auto": "自動辨識",
+  "language.zh": "國語",
+  "language.yue": "粵語",
+  "language.en": "英語",
+  "language.ja": "日語",
+  "language.ko": "韓語",
+  "packs.multilingual": "多語言（內建）",
+  "action.stop_first": "請先停止辨識，再修改設定"
 }

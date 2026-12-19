@@ -9,8 +9,8 @@ import org.json.JSONObject
 
 class StreamingAsrPlugin : KigPlugin {
     override val descriptor = PluginDescriptor("engine.streaming-asr", "流式语音识别",
-        "内置中文模型，装好插件即可离线流式识别", version = "1.0.0")
-    override val localization = PluginLocalization("zh-CN", listOf("zh-CN", "en", "ko", "ja"))
+        "离线识别普通话、粤语、英语、日语和韩语，支持自动识别", version = "1.0.1")
+    override val localization = PluginLocalization("zh-CN", listOf("zh-CN", "zh-TW", "en", "ko", "ja"))
     private var strings = PluginStrings(emptyMap())
     private lateinit var environment: PluginEnvironment
     private lateinit var store: RecognitionPackStore
@@ -20,7 +20,8 @@ class StreamingAsrPlugin : KigPlugin {
     override suspend fun attach(environment: PluginEnvironment) {
         this.environment = environment
         strings = PluginStrings.fromAssets(environment.assets)
-        store = RecognitionPackStore(environment.storage, BundledRecognitionModel.readFrom(environment.assets))
+        store = RecognitionPackStore(environment.storage, BundledRecognitionModel.readFrom(environment.assets),
+            BundledRecognitionModel.multilingual(environment.assets))
         pages = RecognitionPackPages(store)
         engine = IncrementalAsrEngine(store, copy = { key, args, fallback ->
             strings.text(key, environment.locale, args, fallback)
@@ -41,6 +42,8 @@ class StreamingAsrPlugin : KigPlugin {
             executePackAction(operation, id, context)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: RecognitionInProgress) {
+            PluginOutcome.Message(copy("action.stop_first", "请先停止识别，再修改设置"))
         } catch (error: Exception) {
             android.util.Log.w("StreamingAsrPlugin", "Recognition pack action failed: $operation", error)
             PluginOutcome.Message(when (operation) {
@@ -63,7 +66,8 @@ class StreamingAsrPlugin : KigPlugin {
             return PluginOutcome.RefreshUi
         }
         return when (operation) {
-            "packs", "settings", "pack" -> PluginOutcome.OpenPage(if (id.isBlank()) operation else "$operation/$id")
+            "packs", "settings", "pack", "recognition-language" -> PluginOutcome.OpenPage(if (id.isBlank()) operation else "$operation/$id")
+            "select-language" -> { store.chooseLanguage(id); PluginOutcome.RefreshUi }
             "filter" -> { store.filter = id; PluginOutcome.RefreshUi }
             "reorder" -> { store.reorder(PluginJson.decodeFromString(requireNotNull(context.inputs["order"]))); PluginOutcome.RefreshUi }
             "use" -> { store.choose(id); PluginOutcome.RefreshUi }

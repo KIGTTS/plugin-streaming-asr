@@ -8,7 +8,11 @@ import kotlinx.coroutines.sync.withLock
 /** Decode every available online chunk. Partial text always comes from the decoder's current hypothesis. */
 internal class IncrementalAsrEngine(private val packs: RecognitionPackStore,
     private val copy: (String, Map<String, String>, String) -> String = { _, _, fallback -> fallback },
-    private val create: (RecognitionPack, Int, Boolean) -> OnlineSession = ::SherpaOnlineSession,
+    private val create: (RecognitionPack, Int, Boolean) -> OnlineSession = { pack, threads, streaming ->
+        if (pack.architecture == OnlineArchitecture.SENSEVOICE)
+            SenseVoiceSession(SenseVoiceDecoder(pack, threads), streaming)
+        else SherpaOnlineSession(pack, threads, streaming)
+    },
 ) : ControlledAsrEngine {
     private var managed = false
     private var cached: OnlineSession? = null
@@ -29,8 +33,10 @@ internal class IncrementalAsrEngine(private val packs: RecognitionPackStore,
         if (!managed) decoder.close()
         else if (!decoder.reopen()) release()
     }
-    override val info get() = AsrInfo(inputFormat = AudioFormat(packs.selected()?.sampleRate ?: 16_000),
-        streaming = StreamingKind.INCREMENTAL, availability = if (packs.selected() != null) EngineAvailability.READY else EngineAvailability.NEEDS_RESOURCES)
+    override val info get() = packs.selected().let { pack ->
+        AsrInfo(inputFormat = AudioFormat(pack?.sampleRate ?: 16_000),
+            streaming = StreamingKind.INCREMENTAL, availability = if (pack != null) EngineAvailability.READY else EngineAvailability.NEEDS_RESOURCES)
+    }
     override fun recognizeStream(audio: Flow<PcmAudio>, config: RecognitionConfig): Flow<RecognitionEvent> = flow {
         packs.session.withLock {
             val pack = selected()
@@ -38,14 +44,16 @@ internal class IncrementalAsrEngine(private val packs: RecognitionPackStore,
             try {
                 emit(RecognitionEvent.Started); var previous = ""; var received = false; var utteranceSamples = 0L
                 suspend fun drain() { while (decoder.ready()) { currentCoroutineContext().ensureActive(); decoder.decode() } }
-                audio.collect { chunk ->
+                val input = if (pack.architecture == OnlineArchitecture.SENSEVOICE) audio.buffer(48) else audio
+                input.collect { chunk ->
                     validate(chunk, pack); currentCoroutineContext().ensureActive()
                     val sampleCount = chunk.bytes.size / 2
                     for (offset in 0 until sampleCount step (pack.sampleRate / 10)) {
                         received = true
                         val count = minOf(pack.sampleRate / 10, sampleCount - offset)
                         decoder.accept(samples(chunk, offset, count)); drain(); utteranceSamples += count
-                        val forced = utteranceSamples >= pack.sampleRate * MAX_UTTERANCE_SECONDS.toLong()
+                        val forced = pack.architecture != OnlineArchitecture.SENSEVOICE &&
+                            utteranceSamples >= pack.sampleRate * MAX_UTTERANCE_SECONDS.toLong()
                         if (decoder.endpoint() || forced) {
                             if (pack.architecture == OnlineArchitecture.PARAFORMER || forced) {
                                 decoder.accept(FloatArray(pack.sampleRate * (if (pack.architecture == OnlineArchitecture.PARAFORMER) 8 else 3) / 10)); drain()
@@ -61,7 +69,8 @@ internal class IncrementalAsrEngine(private val packs: RecognitionPackStore,
                     }
                 }
                 if (received) {
-                    decoder.accept(FloatArray(pack.sampleRate * (if (pack.architecture == OnlineArchitecture.PARAFORMER) 8 else 3) / 10))
+                    if (pack.architecture != OnlineArchitecture.SENSEVOICE)
+                        decoder.accept(FloatArray(pack.sampleRate * (if (pack.architecture == OnlineArchitecture.PARAFORMER) 8 else 3) / 10))
                     decoder.finishInput(); drain()
                     val text = decoder.text(); if (text.isNotBlank()) emit(RecognitionEvent.Final(RecognitionResult(text)))
                     else if (previous.isNotEmpty()) emit(RecognitionEvent.Partial(""))
@@ -93,9 +102,10 @@ internal class IncrementalAsrEngine(private val packs: RecognitionPackStore,
     }
     private fun selected() = packs.selected() ?: throw EngineException(EngineError.NOT_CONFIGURED, copy("engine.no_pack", emptyMap(), "请先选用一个流式识别包"))
     private fun initialize(pack: RecognitionPack, endpoints: Boolean): OnlineSession = try {
-        if (!managed) create(pack, packs.threads, endpoints) else {
-            val key = "${pack.directory.path}:${pack.directory.lastModified()}:${pack.files.entries.sortedBy { it.key }.map { pack.file(it.key).lastModified() }}:${packs.threads}:$endpoints"
-            if (resourceKey != key) { release(); cached = create(pack, packs.threads, endpoints); resourceKey = key }
+        val threads = packs.threads
+        if (!managed) create(pack, threads, endpoints) else {
+            val key = "${pack.directory.path}:${pack.directory.lastModified()}:${pack.files.entries.sortedBy { it.key }.map { pack.file(it.key).lastModified() }}:${pack.senseVoiceLanguage}:$threads:$endpoints"
+            if (resourceKey != key) { release(); cached = create(pack, threads, endpoints); resourceKey = key }
             requireNotNull(cached)
         }
     }

@@ -5,7 +5,7 @@
   "packs.import": "Import recognition pack",
   "packs.from_file": "Add from a file",
   "packs.get": "Get recognition packs",
-  "packs.choose_language": "Choose a language",
+  "packs.choose_language": "Add other models",
   "packs.settings": "Recognition settings",
   "packs.inference": "Inference settings",
   "packs.options": "Threads and recognition options",
@@ -69,5 +69,14 @@
   "engine.no_pack": "Select a streaming recognition pack first",
   "engine.initialization": "Could not load the streaming recognition model",
   "engine.library": "Could not load the streaming recognition runtime",
-  "engine.format": "Requires {rate} Hz mono PCM16 audio"
+  "engine.format": "Requires {rate} Hz mono PCM16 audio",
+  "language.title": "Recognition language",
+  "language.auto": "Auto-detect",
+  "language.zh": "Mandarin",
+  "language.yue": "Cantonese",
+  "language.en": "English",
+  "language.ja": "Japanese",
+  "language.ko": "Korean",
+  "packs.multilingual": "Multilingual (built-in)",
+  "action.stop_first": "Stop recognition before changing settings"
 }

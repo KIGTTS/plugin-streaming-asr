@@ -5,7 +5,7 @@
   "packs.import": "导入识别包",
   "packs.from_file": "从文件添加",
   "packs.get": "获取识别包",
-  "packs.choose_language": "选择需要的语言",
+  "packs.choose_language": "添加其他模型",
   "packs.settings": "识别设置",
   "packs.inference": "推理设置",
   "packs.options": "线程与识别选项",
@@ -69,5 +69,14 @@
   "engine.no_pack": "请先选用一个流式识别包",
   "engine.initialization": "无法加载流式识别模型",
   "engine.library": "无法加载流式识别运行库",
-  "engine.format": "需要 {rate} Hz 单声道 PCM16"
+  "engine.format": "需要 {rate} Hz 单声道 PCM16",
+  "language.title": "识别语言",
+  "language.auto": "自动识别",
+  "language.zh": "普通话",
+  "language.yue": "粤语",
+  "language.en": "英语",
+  "language.ja": "日语",
+  "language.ko": "韩语",
+  "packs.multilingual": "多语言（内置）",
+  "action.stop_first": "请先停止识别，再修改设置"
 }

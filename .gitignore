@@ -6,3 +6,5 @@ local.properties
 PROJECT.md
 .idea/
 *.iml
+/src/main/assets/models/sensevoice/model.int8.onnx
+/src/main/assets/models/sensevoice/tokens.txt

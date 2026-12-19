@@ -21,6 +21,7 @@ internal class SherpaOnlineSession(pack: RecognitionPack, threads: Int, endpoint
             OnlineArchitecture.PARAFORMER -> paraformer = OnlineParaformerModelConfig(pack.file("encoder").path, pack.file("decoder").path)
             OnlineArchitecture.ZIPFORMER_CTC -> zipformer2Ctc = OnlineZipformer2CtcModelConfig(pack.file("model").path)
             OnlineArchitecture.NEMO_CTC -> neMoCtc = OnlineNeMoCtcModelConfig(pack.file("model").path)
+            OnlineArchitecture.SENSEVOICE -> error("SenseVoice uses its own decoder")
         }
     }
     private val recognizer = OnlineRecognizer(null, OnlineRecognizerConfig(
